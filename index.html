@@ -1,0 +1,1848 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <title>DebateSpace</title>
+  <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Outfit:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-database-compat.js"></script>
+  <style>
+    :root {
+      --bg: #070710;
+      --surface: rgba(255,255,255,0.04);
+      --surface-hover: rgba(255,255,255,0.08);
+      --border: rgba(255,255,255,0.08);
+      --text: #f0f0ff;
+      --muted: rgba(240,240,255,0.45);
+      --accent: #7c3aed;
+      --accent-glow: rgba(124,58,237,0.35);
+      --cyan: #06b6d4;
+      --cyan-glow: rgba(6,182,212,0.3);
+      --rose: #f43f5e;
+      --rose-glow: rgba(244,63,94,0.3);
+      --green: #10b981;
+      --radius: 16px;
+      --radius-sm: 10px;
+      --safe-bottom: env(safe-area-inset-bottom, 0px);
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      height: 100%;
+      font-family: 'Outfit', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      overflow: hidden;
+      -webkit-tap-highlight-color: transparent;
+    }
+    body::before {
+      content: '';
+      position: fixed; inset: 0;
+      background:
+        radial-gradient(ellipse 60% 50% at 20% 10%, rgba(124,58,237,0.12) 0%, transparent 60%),
+        radial-gradient(ellipse 50% 40% at 80% 80%, rgba(6,182,212,0.08) 0%, transparent 60%);
+      pointer-events: none; z-index: 0;
+    }
+
+    /* ── SCREENS ── */
+    .screen {
+      display: none; position: fixed; inset: 0; z-index: 10;
+      align-items: center; justify-content: center; padding: 20px;
+    }
+    .screen.active { display: flex; }
+
+    /* ── SETUP ── */
+    #screen-setup {
+      background: #070710; flex-direction: column;
+      text-align: left; overflow-y: auto;
+    }
+    .setup-box {
+      max-width: 640px; width: 100%; padding: 40px;
+      background: var(--surface); border: 1px solid var(--border); border-radius: 20px;
+    }
+    .setup-box h1 { font-family: 'Bebas Neue'; font-size: 3rem; color: var(--accent); margin-bottom: 8px; }
+    .setup-box .subtitle { color: var(--muted); margin-bottom: 32px; }
+    .setup-step { margin-bottom: 20px; }
+    .setup-step .step-num {
+      display: inline-flex; align-items: center; justify-content: center;
+      width: 28px; height: 28px; border-radius: 50%;
+      background: var(--accent); font-weight: 700; font-size: 0.85rem;
+      margin-right: 10px; flex-shrink: 0;
+    }
+    .setup-step-header { display: flex; align-items: center; font-weight: 600; font-size: 1rem; margin-bottom: 6px; }
+    .setup-step p { color: var(--muted); font-size: 0.9rem; line-height: 1.6; padding-left: 38px; }
+    .setup-step a { color: var(--cyan); text-decoration: none; }
+    .setup-step a:hover { text-decoration: underline; }
+    .code-block {
+      background: rgba(0,0,0,0.4); border: 1px solid var(--border);
+      border-radius: 8px; padding: 14px 16px; margin: 10px 0 0 38px;
+      font-family: monospace; font-size: 0.82rem; color: #a5f3fc;
+      line-height: 1.7; white-space: pre-wrap;
+    }
+    .setup-note {
+      margin-top: 24px; padding: 14px 16px;
+      background: rgba(124,58,237,0.1); border: 1px solid rgba(124,58,237,0.3);
+      border-radius: 10px; font-size: 0.88rem; color: var(--muted); line-height: 1.6;
+    }
+    .setup-note strong { color: var(--text); }
+
+    /* ── ROLE SELECTION ── */
+    #screen-role { flex-direction: column; gap: 32px; }
+    .brand { text-align: center; }
+    .brand h1 {
+      font-family: 'Bebas Neue'; font-size: 4.5rem; letter-spacing: 3px;
+      background: linear-gradient(135deg, #fff 0%, var(--cyan) 100%);
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+    }
+    .brand p { color: var(--muted); font-size: 1rem; margin-top: 4px; }
+    .role-cards { display: flex; gap: 16px; flex-wrap: wrap; justify-content: center; }
+    .role-card {
+      width: 200px; padding: 28px 20px;
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: var(--radius); cursor: pointer; text-align: center;
+      transition: all 0.25s ease;
+      display: flex; flex-direction: column; align-items: center; gap: 12px;
+    }
+    .role-card:hover { background: var(--surface-hover); transform: translateY(-4px); }
+    .role-card.student:hover { border-color: var(--cyan); box-shadow: 0 8px 30px var(--cyan-glow); }
+    .role-card.teacher:hover { border-color: var(--accent); box-shadow: 0 8px 30px var(--accent-glow); }
+    .role-icon { font-size: 2.4rem; }
+    .role-card h3 { font-size: 1.1rem; font-weight: 700; }
+    .role-card p { font-size: 0.82rem; color: var(--muted); }
+
+    /* ── FORMS ── */
+    #screen-student-entry, #screen-teacher-entry { flex-direction: column; gap: 24px; }
+    .entry-card {
+      width: 100%; max-width: 420px;
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 20px; padding: 36px 32px; text-align: center;
+    }
+    .entry-card h2 { font-family: 'Bebas Neue'; font-size: 2.2rem; margin-bottom: 6px; }
+    .entry-card p { color: var(--muted); font-size: 0.9rem; margin-bottom: 28px; }
+    .form-field { margin-bottom: 16px; text-align: left; }
+    .form-field label {
+      display: block; font-size: 0.82rem; color: var(--muted); margin-bottom: 6px;
+      font-weight: 500; text-transform: uppercase; letter-spacing: 0.05em;
+    }
+    .form-field input {
+      width: 100%; padding: 12px 16px;
+      background: rgba(255,255,255,0.05); border: 1px solid var(--border);
+      border-radius: var(--radius-sm); color: var(--text);
+      font-family: 'Outfit', sans-serif; font-size: 1rem;
+      outline: none; transition: border-color 0.2s, box-shadow 0.2s;
+    }
+    .form-field input:focus { border-color: var(--cyan); box-shadow: 0 0 0 3px var(--cyan-glow); }
+    .btn {
+      width: 100%; padding: 14px 24px;
+      border: none; border-radius: var(--radius-sm); cursor: pointer;
+      font-family: 'Outfit', sans-serif; font-size: 1rem; font-weight: 700;
+      transition: all 0.2s;
+    }
+    .btn-primary { background: var(--accent); color: white; }
+    .btn-primary:hover { background: #6d28d9; box-shadow: 0 4px 20px var(--accent-glow); }
+    .btn-cyan { background: var(--cyan); color: #000; }
+    .btn-cyan:hover { background: #0891b2; box-shadow: 0 4px 20px var(--cyan-glow); }
+    .btn-ghost { background: transparent; color: var(--muted); border: 1px solid var(--border); margin-top: 10px; }
+    .btn-ghost:hover { background: var(--surface-hover); color: var(--text); }
+    .error-msg { color: var(--rose); font-size: 0.85rem; margin-top: 8px; display: none; }
+
+    /* ── MAIN APP ── */
+    #screen-app {
+      display: none; flex-direction: column;
+      align-items: stretch; overflow: hidden;
+    }
+    #screen-app.active { display: flex; }
+
+    /* Header */
+    .app-header {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 10px 16px; border-bottom: 1px solid var(--border);
+      background: rgba(7,7,16,0.92); backdrop-filter: blur(12px);
+      position: relative; z-index: 50; flex-shrink: 0;
+    }
+    .app-header .logo {
+      font-family: 'Bebas Neue'; font-size: 1.4rem; letter-spacing: 2px;
+      background: linear-gradient(135deg, #fff, var(--cyan));
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+    }
+    .header-right { display: flex; align-items: center; gap: 8px; }
+    .user-badge {
+      display: flex; align-items: center; gap: 6px;
+      padding: 5px 12px; background: var(--surface); border: 1px solid var(--border);
+      border-radius: 99px; font-size: 0.8rem; color: var(--muted);
+    }
+    .user-badge span { color: var(--text); font-weight: 600; }
+    .user-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--green); }
+    .live-dot {
+      display: inline-flex; align-items: center; gap: 5px;
+      font-size: 0.7rem; font-weight: 700; text-transform: uppercase;
+      letter-spacing: 0.08em; color: var(--green);
+    }
+    .live-dot::before {
+      content: ''; width: 6px; height: 6px; border-radius: 50%; background: var(--green);
+      animation: pulse 1.5s ease-in-out infinite;
+    }
+    @keyframes pulse {
+      0%, 100% { opacity: 1; box-shadow: 0 0 0 0 rgba(16,185,129,0.5); }
+      50% { opacity: 0.7; box-shadow: 0 0 0 5px rgba(16,185,129,0); }
+    }
+    .icon-btn {
+      display: flex; align-items: center; justify-content: center;
+      width: 34px; height: 34px;
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 50%; cursor: pointer; font-size: 0.9rem;
+      transition: all 0.2s;
+    }
+    .icon-btn:hover { background: var(--surface-hover); border-color: rgba(255,255,255,0.2); }
+
+    /* Sync button */
+    .sync-btn {
+      display: flex; align-items: center; justify-content: center;
+      width: 34px; height: 34px;
+      background: rgba(6,182,212,0.1); border: 1px solid rgba(6,182,212,0.3);
+      border-radius: 50%; cursor: pointer; font-size: 0.95rem;
+      transition: all 0.2s; color: var(--cyan);
+    }
+    .sync-btn:hover { background: rgba(6,182,212,0.2); border-color: rgba(6,182,212,0.5); }
+    .sync-btn:active { transform: scale(0.9); }
+    .sync-btn.spinning { animation: spin 0.6s ease; pointer-events: none; }
+    @keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+
+    /* ── TOPIC BANNER (always visible, including mobile) ── */
+    .topic-banner {
+      flex-shrink: 0; padding: 0;
+      background: transparent;
+      border-bottom: 1px solid rgba(6,182,212,0.12);
+      display: flex; align-items: stretch; gap: 0;
+      position: relative; overflow: hidden;
+    }
+
+    /* Student hero topic */
+    .topic-banner.student-view {
+      flex-direction: column; align-items: center;
+      padding: 28px 24px 22px;
+      background: linear-gradient(180deg,
+        rgba(6,182,212,0.07) 0%,
+        rgba(124,58,237,0.04) 60%,
+        transparent 100%);
+      text-align: center;
+    }
+    .topic-banner.student-view::before {
+      content: '';
+      position: absolute; inset: 0;
+      background: radial-gradient(ellipse 80% 120% at 50% -10%, rgba(6,182,212,0.13) 0%, transparent 65%);
+      pointer-events: none;
+    }
+
+    /* Teacher compact view */
+    .topic-banner.teacher-view {
+      flex-direction: row; align-items: flex-start;
+      padding: 10px 16px; gap: 10px;
+    }
+
+    .topic-banner-icon {
+      flex-shrink: 0; font-size: 1rem; margin-top: 2px;
+    }
+    .topic-banner-content { flex: 1; min-width: 0; }
+    .topic-banner-label {
+      font-size: 0.65rem; font-weight: 700; text-transform: uppercase;
+      letter-spacing: 0.15em; color: var(--cyan); margin-bottom: 3px;
+    }
+
+    /* Compact text for teacher */
+    .topic-banner.teacher-view .topic-banner-text {
+      font-size: 0.92rem; font-weight: 500; line-height: 1.45; color: var(--text);
+    }
+
+    /* Hero text for student */
+    .topic-banner.student-view .topic-banner-label {
+      font-size: 0.72rem; letter-spacing: 0.22em; margin-bottom: 14px;
+      display: flex; align-items: center; gap: 8px;
+    }
+    .topic-banner.student-view .topic-banner-label::before,
+    .topic-banner.student-view .topic-banner-label::after {
+      content: ''; flex: 0 0 28px; height: 1px;
+      background: linear-gradient(90deg, transparent, var(--cyan));
+    }
+    .topic-banner.student-view .topic-banner-label::after {
+      background: linear-gradient(90deg, var(--cyan), transparent);
+    }
+
+    .topic-banner.student-view .topic-banner-text {
+      font-family: 'Bebas Neue', sans-serif;
+      font-size: clamp(1.7rem, 4vw, 2.8rem);
+      font-weight: 400;
+      line-height: 1.15;
+      letter-spacing: 0.02em;
+      color: var(--text);
+      max-width: 820px;
+      text-shadow: 0 0 60px rgba(6,182,212,0.25), 0 2px 8px rgba(0,0,0,0.5);
+    }
+    .topic-banner.student-view .topic-banner-text.empty {
+      font-family: 'Outfit', sans-serif;
+      font-size: 1rem; font-weight: 400;
+      color: var(--muted); font-style: italic;
+      text-shadow: none;
+    }
+
+    .topic-banner-text.empty { color: var(--muted); font-style: italic; font-weight: 400; }
+    .topic-banner-stats {
+      flex-shrink: 0; display: flex; gap: 12px; align-items: center;
+      font-size: 0.78rem; color: var(--muted);
+    }
+    .topic-banner-stats strong { color: var(--text); font-weight: 700; }
+
+    /* Student stats row below hero topic */
+    .topic-banner.student-view .topic-banner-stats {
+      margin-top: 14px; justify-content: center;
+      font-size: 0.78rem; gap: 18px;
+    }
+    .topic-banner.student-view .topic-banner-stats .stat-pill {
+      display: flex; align-items: center; gap: 5px;
+      padding: 4px 12px;
+      background: rgba(255,255,255,0.04);
+      border: 1px solid rgba(255,255,255,0.08);
+      border-radius: 99px;
+    }
+
+    /* App layout */
+    .app-body { display: flex; flex: 1; overflow: hidden; position: relative; }
+
+    /* Sidebar (desktop only) */
+    .sidebar {
+      width: 280px; flex-shrink: 0;
+      border-right: 1px solid var(--border);
+      padding: 20px; overflow-y: auto;
+      display: flex; flex-direction: column; gap: 16px;
+    }
+    .topic-card {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: var(--radius); padding: 16px;
+    }
+    .topic-card .label {
+      font-size: 0.7rem; font-weight: 700; text-transform: uppercase;
+      letter-spacing: 0.1em; color: var(--cyan); margin-bottom: 8px;
+    }
+    .topic-text { font-size: 0.92rem; font-weight: 500; line-height: 1.5; color: var(--text); }
+    .topic-text.empty { color: var(--muted); font-style: italic; }
+    .stats-card {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: var(--radius); padding: 14px 16px;
+      display: flex; flex-direction: column; gap: 10px;
+    }
+    .stat-row { display: flex; justify-content: space-between; align-items: center; }
+    .stat-label { font-size: 0.8rem; color: var(--muted); }
+    .stat-value { font-size: 1rem; font-weight: 700; color: var(--text); }
+
+    /* Teacher panel */
+    .teacher-panel {
+      background: rgba(124,58,237,0.06); border: 1px solid rgba(124,58,237,0.2);
+      border-radius: var(--radius); padding: 16px;
+      display: flex; flex-direction: column; gap: 10px;
+    }
+    .teacher-panel .label {
+      font-size: 0.7rem; font-weight: 700; text-transform: uppercase;
+      letter-spacing: 0.1em; color: var(--accent);
+    }
+    .panel-input {
+      width: 100%; padding: 10px 14px; resize: vertical; min-height: 70px;
+      background: rgba(255,255,255,0.05); border: 1px solid rgba(124,58,237,0.3);
+      border-radius: 10px; color: var(--text);
+      font-family: 'Outfit', sans-serif; font-size: 0.88rem;
+      outline: none; transition: border-color 0.2s;
+    }
+    .panel-input:focus { border-color: var(--accent); }
+    .btn-sm {
+      padding: 9px 14px; border: none; border-radius: 8px; cursor: pointer;
+      font-family: 'Outfit', sans-serif; font-size: 0.82rem; font-weight: 700;
+      transition: all 0.2s;
+    }
+    .btn-sm.purple { background: var(--accent); color: white; }
+    .btn-sm.purple:hover { background: #6d28d9; }
+    .btn-sm.danger { background: rgba(244,63,94,0.15); color: var(--rose); border: 1px solid rgba(244,63,94,0.3); }
+    .btn-sm.danger:hover { background: rgba(244,63,94,0.25); }
+    .btn-sm.export { background: rgba(16,185,129,0.15); color: var(--green); border: 1px solid rgba(16,185,129,0.3); }
+    .btn-sm.export:hover { background: rgba(16,185,129,0.25); }
+    .panel-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+
+    /* ── Mobile teacher panel (slides up from bottom) ── */
+    .mobile-admin-toggle {
+      display: none;
+      position: fixed; bottom: 20px; right: 16px;
+      width: 48px; height: 48px; border-radius: 50%;
+      background: var(--accent); color: white; border: none;
+      font-size: 1.2rem; cursor: pointer; z-index: 70;
+      box-shadow: 0 4px 20px var(--accent-glow);
+      transition: transform 0.2s;
+    }
+    .mobile-admin-toggle:active { transform: scale(0.92); }
+
+    .mobile-admin-sheet {
+      display: none; position: fixed; inset: 0; z-index: 80;
+    }
+    .mobile-admin-backdrop {
+      position: absolute; inset: 0;
+      background: rgba(0,0,0,0.5); backdrop-filter: blur(4px);
+    }
+    .mobile-admin-content {
+      position: absolute; bottom: 0; left: 0; right: 0;
+      background: #0d0d1a; border-top: 1px solid var(--border);
+      border-radius: 20px 20px 0 0; padding: 24px 20px;
+      padding-bottom: calc(24px + var(--safe-bottom));
+      max-height: 70vh; overflow-y: auto;
+      display: flex; flex-direction: column; gap: 12px;
+      transform: translateY(100%);
+      transition: transform 0.3s ease;
+    }
+    .mobile-admin-sheet.open .mobile-admin-content { transform: translateY(0); }
+    .mobile-admin-sheet.open { display: block; }
+    .mobile-admin-handle {
+      width: 36px; height: 4px; border-radius: 99px;
+      background: rgba(255,255,255,0.2); margin: 0 auto 12px;
+    }
+
+    /* Main feed */
+    .feed-area {
+      flex: 1; overflow-y: auto; padding: 16px;
+      display: flex; flex-direction: column; gap: 0;
+      -webkit-overflow-scrolling: touch;
+    }
+
+    /* Post composer */
+    .composer {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: var(--radius); padding: 16px; margin-bottom: 16px;
+      flex-shrink: 0;
+    }
+    .composer-header { font-size: 0.78rem; color: var(--muted); margin-bottom: 10px; font-weight: 500; }
+    .composer textarea {
+      width: 100%; min-height: 64px; resize: none; padding: 10px 14px;
+      background: rgba(255,255,255,0.04); border: 1px solid var(--border);
+      border-radius: var(--radius-sm); color: var(--text);
+      font-family: 'Outfit', sans-serif; font-size: 0.92rem;
+      outline: none; transition: border-color 0.2s, box-shadow 0.2s; line-height: 1.5;
+    }
+    .composer textarea:focus { border-color: var(--cyan); box-shadow: 0 0 0 3px var(--cyan-glow); }
+    .composer-footer { display: flex; justify-content: space-between; align-items: center; margin-top: 10px; }
+    .char-count { font-size: 0.75rem; color: var(--muted); }
+    .char-count.warn { color: var(--rose); }
+    .btn-post {
+      padding: 9px 22px; background: var(--cyan); color: #000;
+      border: none; border-radius: 99px; cursor: pointer;
+      font-family: 'Outfit', sans-serif; font-size: 0.88rem; font-weight: 700;
+      transition: all 0.2s;
+    }
+    .btn-post:hover { background: #0891b2; box-shadow: 0 4px 14px var(--cyan-glow); }
+    .btn-post:disabled { opacity: 0.4; cursor: not-allowed; }
+
+    /* Posts */
+    .posts-list { display: flex; flex-direction: column; gap: 12px; }
+    .post-card {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: var(--radius); padding: 16px;
+      animation: slideIn 0.35s ease;
+      transition: border-color 0.2s, background 0.2s;
+    }
+    .post-card:hover { background: var(--surface-hover); border-color: rgba(255,255,255,0.12); }
+    @keyframes slideIn {
+      from { opacity: 0; transform: translateY(14px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .post-header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 8px; }
+    .post-author { display: flex; align-items: center; gap: 10px; }
+    .avatar {
+      width: 34px; height: 34px; border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
+      font-weight: 700; font-size: 0.82rem; flex-shrink: 0;
+    }
+    .post-meta { display: flex; flex-direction: column; }
+    .post-name { font-weight: 700; font-size: 0.9rem; }
+    .post-time { font-size: 0.72rem; color: var(--muted); }
+    .post-body { font-size: 0.92rem; line-height: 1.6; color: rgba(240,240,255,0.88); margin-bottom: 12px; white-space: pre-wrap; word-break: break-word; }
+    .post-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .like-btn, .reply-btn, .edit-btn {
+      display: flex; align-items: center; gap: 5px;
+      padding: 6px 12px; border-radius: 99px;
+      background: transparent; border: 1px solid var(--border);
+      cursor: pointer; color: var(--muted); font-size: 0.8rem; font-weight: 600;
+      font-family: 'Outfit', sans-serif; transition: all 0.2s;
+    }
+    .like-btn:hover { background: rgba(244,63,94,0.1); border-color: rgba(244,63,94,0.3); color: var(--rose); }
+    .like-btn.liked { background: rgba(244,63,94,0.12); border-color: rgba(244,63,94,0.4); color: var(--rose); }
+    .like-btn .heart { font-size: 0.9rem; transition: transform 0.15s; }
+    .like-btn.liked .heart { transform: scale(1.2); }
+    .dislike-btn {
+      display: flex; align-items: center; gap: 5px;
+      padding: 6px 12px; border-radius: 99px;
+      background: transparent; border: 1px solid var(--border);
+      cursor: pointer; color: var(--muted); font-size: 0.8rem; font-weight: 600;
+      font-family: 'Outfit', sans-serif; transition: all 0.2s;
+    }
+    .dislike-btn:hover { background: rgba(6,182,212,0.1); border-color: rgba(6,182,212,0.3); color: var(--cyan); }
+    .dislike-btn.disliked { background: rgba(6,182,212,0.12); border-color: rgba(6,182,212,0.4); color: var(--cyan); }
+    .dislike-btn .thumb { font-size: 0.9rem; transition: transform 0.15s; }
+    .dislike-btn.disliked .thumb { transform: scale(1.2); }
+
+    /* Reply dislike */
+    .reply-dislike-btn {
+      display: flex; align-items: center; gap: 4px;
+      padding: 3px 8px; border-radius: 99px;
+      background: transparent; border: 1px solid var(--border);
+      cursor: pointer; color: var(--muted); font-size: 0.75rem; font-weight: 600;
+      font-family: 'Outfit', sans-serif; transition: all 0.2s;
+    }
+    .reply-dislike-btn:hover { background: rgba(6,182,212,0.1); border-color: rgba(6,182,212,0.3); color: var(--cyan); }
+    .reply-dislike-btn.disliked { background: rgba(6,182,212,0.12); border-color: rgba(6,182,212,0.4); color: var(--cyan); }
+
+    /* @mention styles */
+    .mention { color: var(--accent); font-weight: 600; cursor: default; }
+    .mention-dropdown {
+      position: absolute; z-index: 100;
+      background: #15152a; border: 1px solid var(--border);
+      border-radius: 10px; padding: 4px 0;
+      max-height: 160px; overflow-y: auto;
+      box-shadow: 0 8px 30px rgba(0,0,0,0.5);
+      min-width: 160px;
+    }
+    .mention-dropdown-item {
+      padding: 8px 14px; cursor: pointer; font-size: 0.85rem;
+      color: var(--text); transition: background 0.15s;
+    }
+    .mention-dropdown-item:hover { background: var(--surface-hover); }
+    .mention-dropdown-item .mention-match { color: var(--accent); font-weight: 600; }
+    .reply-btn:hover { background: rgba(124,58,237,0.1); border-color: rgba(124,58,237,0.3); color: var(--accent); }
+    .reply-btn.active { background: rgba(124,58,237,0.12); border-color: rgba(124,58,237,0.35); color: var(--accent); }
+    .edit-btn:hover { background: rgba(124,58,237,0.1); border-color: rgba(124,58,237,0.3); color: var(--accent); }
+    .reply-count-badge { font-size: 0.72rem; color: var(--muted); margin-left: 2px; }
+    .edited-tag { font-size: 0.72rem; color: var(--muted); margin-left: 6px; font-style: italic; }
+
+    /* Empty state */
+    .empty-feed { text-align: center; padding: 50px 20px; color: var(--muted); }
+    .empty-feed .icon { font-size: 2.5rem; margin-bottom: 14px; opacity: 0.5; }
+    .empty-feed p { font-size: 0.9rem; }
+
+    /* ── EDIT MODE ── */
+    .edit-textarea {
+      width: 100%; min-height: 64px; resize: none; padding: 10px 14px;
+      background: rgba(255,255,255,0.05); border: 1px solid var(--cyan);
+      box-shadow: 0 0 0 3px var(--cyan-glow);
+      border-radius: var(--radius-sm); color: var(--text);
+      font-family: 'Outfit', sans-serif; font-size: 0.92rem; line-height: 1.5;
+      outline: none; margin-bottom: 10px;
+    }
+    .edit-actions { display: flex; gap: 8px; }
+    .btn-save-edit {
+      padding: 7px 16px; background: var(--cyan); color: #000;
+      border: none; border-radius: 99px; cursor: pointer;
+      font-family: 'Outfit', sans-serif; font-size: 0.82rem; font-weight: 700;
+    }
+    .btn-save-edit:hover { background: #0891b2; }
+    .btn-cancel-edit {
+      padding: 7px 16px; background: transparent; color: var(--muted);
+      border: 1px solid var(--border); border-radius: 99px; cursor: pointer;
+      font-family: 'Outfit', sans-serif; font-size: 0.82rem; font-weight: 600;
+    }
+    .btn-cancel-edit:hover { background: var(--surface-hover); color: var(--text); }
+
+    /* ── REPLIES ── */
+    .replies-section { margin-top: 10px; display: flex; flex-direction: column; gap: 6px; }
+    .reply-card {
+      display: flex; gap: 8px;
+      padding: 10px 12px;
+      background: rgba(255,255,255,0.03);
+      border: 1px solid rgba(255,255,255,0.06);
+      border-left: 2px solid var(--accent);
+      border-radius: 10px;
+      animation: slideIn 0.3s ease;
+    }
+    .reply-avatar {
+      width: 26px; height: 26px; border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
+      font-weight: 700; font-size: 0.68rem; flex-shrink: 0; margin-top: 1px;
+    }
+    .reply-content { flex: 1; min-width: 0; }
+    .reply-header { display: flex; align-items: center; gap: 6px; margin-bottom: 3px; flex-wrap: wrap; }
+    .reply-name { font-weight: 700; font-size: 0.8rem; }
+    .reply-time { font-size: 0.68rem; color: var(--muted); }
+    .reply-body { font-size: 0.85rem; line-height: 1.5; color: rgba(240,240,255,0.82); white-space: pre-wrap; word-break: break-word; }
+    .reply-edited { font-size: 0.66rem; color: var(--muted); font-style: italic; margin-left: 4px; }
+    .reply-actions { display: flex; align-items: center; gap: 8px; margin-top: 5px; }
+    .reply-like-btn, .reply-edit-btn {
+      display: flex; align-items: center; gap: 4px;
+      padding: 3px 8px; border-radius: 99px;
+      background: transparent; border: 1px solid var(--border);
+      cursor: pointer; color: var(--muted); font-size: 0.75rem; font-weight: 600;
+      font-family: 'Outfit', sans-serif; transition: all 0.2s;
+    }
+    .reply-like-btn:hover { background: rgba(244,63,94,0.1); border-color: rgba(244,63,94,0.3); color: var(--rose); }
+    .reply-like-btn.liked { background: rgba(244,63,94,0.12); border-color: rgba(244,63,94,0.4); color: var(--rose); }
+    .reply-edit-btn:hover { background: rgba(124,58,237,0.1); border-color: rgba(124,58,237,0.3); color: var(--accent); }
+
+    /* Reply composer */
+    .reply-composer {
+      display: none; margin-top: 10px;
+      background: rgba(124,58,237,0.05);
+      border: 1px solid rgba(124,58,237,0.2);
+      border-radius: 12px; padding: 12px;
+    }
+    .reply-composer.open { display: block; animation: slideIn 0.25s ease; }
+    .reply-composer textarea {
+      width: 100%; min-height: 54px; resize: none; padding: 10px 12px;
+      background: rgba(255,255,255,0.05); border: 1px solid rgba(124,58,237,0.3);
+      border-radius: 8px; color: var(--text);
+      font-family: 'Outfit', sans-serif; font-size: 0.88rem; line-height: 1.5;
+      outline: none; transition: border-color 0.2s;
+    }
+    .reply-composer textarea:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-glow); }
+    .reply-composer-footer { display: flex; justify-content: space-between; align-items: center; margin-top: 8px; }
+    .reply-to-label { font-size: 0.75rem; color: var(--muted); }
+    .reply-to-label strong { color: var(--accent); }
+    .reply-composer-btns { display: flex; gap: 6px; }
+    .btn-send-reply {
+      padding: 6px 16px; background: var(--accent); color: white;
+      border: none; border-radius: 99px; cursor: pointer;
+      font-family: 'Outfit', sans-serif; font-size: 0.82rem; font-weight: 700;
+    }
+    .btn-send-reply:hover { background: #6d28d9; }
+    .btn-send-reply:disabled { opacity: 0.4; cursor: not-allowed; }
+    .btn-cancel-reply {
+      padding: 6px 12px; background: transparent; color: var(--muted);
+      border: 1px solid var(--border); border-radius: 99px; cursor: pointer;
+      font-family: 'Outfit', sans-serif; font-size: 0.82rem; font-weight: 600;
+    }
+    .btn-cancel-reply:hover { background: var(--surface-hover); color: var(--text); }
+
+    /* ── DELETE BUTTON (teacher only) ── */
+    .delete-btn {
+      display: flex; align-items: center; gap: 5px;
+      padding: 6px 12px; border-radius: 99px;
+      background: transparent; border: 1px solid rgba(244,63,94,0.25);
+      cursor: pointer; color: rgba(244,63,94,0.6); font-size: 0.8rem; font-weight: 600;
+      font-family: 'Outfit', sans-serif; transition: all 0.2s;
+    }
+    .delete-btn:hover { background: rgba(244,63,94,0.1); border-color: rgba(244,63,94,0.4); color: var(--rose); }
+
+    /* Toast */
+    #toast {
+      position: fixed; bottom: 28px; left: 50%; transform: translateX(-50%) translateY(20px);
+      background: rgba(16,185,129,0.15); border: 1px solid rgba(16,185,129,0.4);
+      color: var(--green); padding: 10px 20px; border-radius: 99px;
+      font-size: 0.85rem; font-weight: 600; z-index: 999;
+      opacity: 0; pointer-events: none; transition: all 0.3s;
+      max-width: 90vw; text-align: center;
+    }
+    #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+    #toast.error {
+      background: rgba(244,63,94,0.15); border-color: rgba(244,63,94,0.4); color: var(--rose);
+    }
+
+    /* ── RESPONSIVE ── */
+    @media (max-width: 820px) {
+      .sidebar { display: none; }
+      .mobile-admin-toggle { display: block; }
+      .app-header .logo { font-size: 1.2rem; }
+      .feed-area { padding: 12px; }
+      .composer { padding: 14px; }
+      .post-card { padding: 14px; }
+    }
+    @media (max-width: 500px) {
+      .role-cards { flex-direction: column; align-items: center; }
+      .brand h1 { font-size: 3.2rem; }
+      .entry-card { padding: 28px 20px; }
+      .setup-box { padding: 28px 20px; }
+    }
+
+    /* Scrollbar */
+    ::-webkit-scrollbar { width: 4px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.1); border-radius: 99px; }
+
+    /* Connection lost banner */
+    .offline-banner {
+      display: none; padding: 8px 16px; text-align: center;
+      background: rgba(244,63,94,0.12); border-bottom: 1px solid rgba(244,63,94,0.3);
+      color: var(--rose); font-size: 0.8rem; font-weight: 600; flex-shrink: 0;
+    }
+    .offline-banner.show { display: block; }
+  </style>
+</head>
+<body>
+
+<!-- ════════════════════════════════════════
+     SCREEN 0: SETUP INSTRUCTIONS
+════════════════════════════════════════ -->
+<div id="screen-setup" class="screen">
+  <div class="setup-box">
+    <h1>⚡ DebateSpace</h1>
+    <p class="subtitle">One-time Firebase setup needed to enable real-time sync across devices.</p>
+
+    <div class="setup-step">
+      <div class="setup-step-header"><span class="step-num">1</span> Create a free Firebase project</div>
+      <p>Go to <a href="https://console.firebase.google.com" target="_blank">console.firebase.google.com</a> → <strong>"Create a project"</strong> → follow the steps (skip Analytics).</p>
+    </div>
+    <div class="setup-step">
+      <div class="setup-step-header"><span class="step-num">2</span> Create a Realtime Database</div>
+      <p>Sidebar → <strong>Build → Realtime Database → Create Database</strong> → any location → start in <strong>Test mode</strong>.</p>
+    </div>
+    <div class="setup-step">
+      <div class="setup-step-header"><span class="step-num">3</span> Get your config</div>
+      <p>Project Settings (⚙) → scroll down → click <strong>&lt;/&gt;</strong> web icon → Register app → copy the <code>firebaseConfig</code>.</p>
+    </div>
+    <div class="setup-step">
+      <div class="setup-step-header"><span class="step-num">4</span> Paste your config into this file</div>
+      <p>Open this HTML in a text editor and find:</p>
+      <div class="code-block">const firebaseConfig = {
+  apiKey: "PASTE_YOUR_API_KEY",
+  authDomain: "...",
+  databaseURL: "...",
+  ...
+};</div>
+      <p style="margin-top:8px;">Replace placeholder values with your real config and save.</p>
+    </div>
+    <div class="setup-step">
+      <div class="setup-step-header"><span class="step-num">5</span> Share with students</div>
+      <p>Best options for sharing:<br/>
+        <strong>Option A (recommended):</strong> Upload to <a href="https://tiiny.host" target="_blank">tiiny.host</a> (free, drag &amp; drop) for a shareable URL.<br/>
+        <strong>Option B:</strong> Use Firebase Hosting (free) — run <code>firebase deploy</code>.<br/>
+        <strong>Option C:</strong> Send the .html file directly via WhatsApp/Telegram — students open it in their browser.</p>
+    </div>
+
+    <div class="setup-note">
+      <strong>Teacher password:</strong> Default is <strong>teacher2024</strong>. Search for <code>TEACHER_PASSWORD</code> to change it.<br/>
+      <strong>Test mode</strong> expires after 30 days — extend it in Firebase Console → Realtime Database → Rules.
+    </div>
+  </div>
+</div>
+
+<!-- ════════════════════════════════════════
+     SCREEN 1: ROLE SELECTION
+════════════════════════════════════════ -->
+<div id="screen-role" class="screen">
+  <div class="brand">
+    <h1>DebateSpace</h1>
+    <p>Real-time classroom debate</p>
+  </div>
+  <div class="role-cards">
+    <div class="role-card student" onclick="showScreen('screen-student-entry')">
+      <div class="role-icon">🎓</div>
+      <h3>Student</h3>
+      <p>Join and share your view</p>
+    </div>
+    <div class="role-card teacher" onclick="showScreen('screen-teacher-entry')">
+      <div class="role-icon">📋</div>
+      <h3>Teacher</h3>
+      <p>Manage topic &amp; session</p>
+    </div>
+  </div>
+</div>
+
+<!-- ════════════════════════════════════════
+     SCREEN 2: STUDENT ENTRY
+════════════════════════════════════════ -->
+<div id="screen-student-entry" class="screen">
+  <div class="entry-card">
+    <div style="font-size:2rem; margin-bottom:12px;">🎓</div>
+    <h2>Enter the Debate</h2>
+    <p>Your name will appear on your posts.</p>
+    <div class="form-field">
+      <label>Your Name</label>
+      <input type="text" id="student-name-input" placeholder="e.g. Sara M." maxlength="30" autocomplete="off"
+             onkeydown="if(event.key==='Enter') joinAsStudent()" />
+    </div>
+    <div class="error-msg" id="student-error">Please enter your name to continue.</div>
+    <button class="btn btn-cyan" onclick="joinAsStudent()">Join Debate →</button>
+    <button class="btn btn-ghost" onclick="showScreen('screen-role')">← Back</button>
+  </div>
+</div>
+
+<!-- ════════════════════════════════════════
+     SCREEN 3: TEACHER ENTRY
+════════════════════════════════════════ -->
+<div id="screen-teacher-entry" class="screen">
+  <div class="entry-card">
+    <div style="font-size:2rem; margin-bottom:12px;">📋</div>
+    <h2>Teacher Login</h2>
+    <p>Enter the session password.</p>
+    <div class="form-field">
+      <label>Password</label>
+      <input type="password" id="teacher-pw-input" placeholder="••••••••••"
+             onkeydown="if(event.key==='Enter') loginTeacher()" />
+    </div>
+    <div class="error-msg" id="teacher-error">Incorrect password. Try again.</div>
+    <button class="btn btn-primary" onclick="loginTeacher()">Enter Admin Mode →</button>
+    <button class="btn btn-ghost" onclick="showScreen('screen-role')">← Back</button>
+  </div>
+</div>
+
+<!-- ════════════════════════════════════════
+     SCREEN 4: MAIN APP
+════════════════════════════════════════ -->
+<div id="screen-app" class="screen active" style="display:none;">
+
+  <!-- Header -->
+  <div class="app-header">
+    <div class="logo">DebateSpace</div>
+    <div class="header-right">
+      <div class="live-dot" id="live-indicator">Live</div>
+      <button class="sync-btn" id="sync-btn" onclick="manualSync()" title="Sync now">🔄</button>
+      <div class="user-badge">
+        <div class="user-dot"></div>
+        <span id="header-username">—</span>
+      </div>
+      <div class="icon-btn" onclick="leaveSession()" title="Leave session">↩</div>
+    </div>
+  </div>
+
+  <!-- Offline banner -->
+  <div class="offline-banner" id="offline-banner">Connection lost — retrying…</div>
+
+  <!-- Topic banner (always visible, including on mobile) -->
+  <div class="topic-banner" id="topic-banner">
+    <!-- Student view: label + big topic text + pill stats (injected by JS) -->
+    <!-- Teacher view: icon + label + compact text + inline stats (injected by JS) -->
+  </div>
+
+  <div class="app-body">
+    <!-- Sidebar (desktop) -->
+    <div class="sidebar" id="sidebar">
+      <div class="topic-card">
+        <div class="label">💬 This Session's Topic</div>
+        <div class="topic-text empty" id="sidebar-topic">No topic set yet. Waiting for teacher…</div>
+      </div>
+      <div class="stats-card">
+        <div style="font-size:0.7rem; font-weight:700; text-transform:uppercase; letter-spacing:0.1em; color:var(--muted);">Session Stats</div>
+        <div class="stat-row">
+          <div class="stat-label">Responses</div>
+          <div class="stat-value" id="stat-posts">0</div>
+        </div>
+        <div class="stat-row">
+          <div class="stat-label">Total Likes</div>
+          <div class="stat-value" id="stat-likes">0</div>
+        </div>
+      </div>
+
+      <!-- Teacher Panel (desktop sidebar) -->
+      <div class="teacher-panel" id="teacher-panel" style="display:none;">
+        <div class="label">⚙ Admin Controls</div>
+        <textarea class="panel-input" id="topic-input" placeholder="Type the debate topic here…"></textarea>
+        <button class="btn-sm purple" onclick="setTopic()">📌 Update Topic</button>
+        <div class="panel-actions">
+          <button class="btn-sm export" onclick="exportCSV()">📥 Export CSV</button>
+          <button class="btn-sm danger" onclick="resetBoard()">🗑 Reset Board</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Feed -->
+    <div class="feed-area" id="feed-area">
+      <!-- Composer (students only) -->
+      <div class="composer" id="composer">
+        <div class="composer-header" id="composer-header">Share your response to the topic</div>
+        <div style="position:relative;">
+          <textarea id="post-input" placeholder="What's your take? Type @ to mention a classmate…" maxlength="500"
+                    oninput="updateCharCount(); handleMentionInput(this, 'main')"></textarea>
+          <div class="mention-dropdown" id="mention-dropdown-main" style="display:none;"></div>
+        </div>
+        <div class="composer-footer">
+          <div class="char-count" id="char-count">0 / 500</div>
+          <button class="btn-post" id="post-btn" onclick="submitPost()" disabled>Post →</button>
+        </div>
+      </div>
+
+      <!-- Posts list -->
+      <div class="posts-list" id="posts-list">
+        <div class="empty-feed" id="empty-feed">
+          <div class="icon">💭</div>
+          <p>No responses yet. Be the first to post!</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Mobile admin FAB (teacher only, shown on mobile) -->
+<button class="mobile-admin-toggle" id="mobile-admin-fab" onclick="toggleMobileAdmin()">⚙</button>
+
+<!-- Mobile admin sheet -->
+<div class="mobile-admin-sheet" id="mobile-admin-sheet">
+  <div class="mobile-admin-backdrop" onclick="toggleMobileAdmin()"></div>
+  <div class="mobile-admin-content">
+    <div class="mobile-admin-handle"></div>
+    <div class="teacher-panel" style="display:flex; flex-direction:column; gap:10px; border:none; background:transparent; padding:0;">
+      <div class="label">⚙ Admin Controls</div>
+      <textarea class="panel-input" id="topic-input-mobile" placeholder="Type the debate topic here…"></textarea>
+      <button class="btn-sm purple" onclick="setTopic()">📌 Update Topic</button>
+      <div class="panel-actions">
+        <button class="btn-sm export" onclick="exportCSV()">📥 Export CSV</button>
+        <button class="btn-sm danger" onclick="resetBoard()">🗑 Reset Board</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Toast -->
+<div id="toast"></div>
+
+<!-- ════════════════════════════════════════
+     JAVASCRIPT
+════════════════════════════════════════ -->
+<script>
+// ─── CONFIGURATION ────────────────────────────────────────────────
+const firebaseConfig = {
+  apiKey: "AIzaSyAan0rNRT6a0MJV4tj3rPVDhSgmMLVnK5U",
+  authDomain: "debate-room-2bab3.firebaseapp.com",
+  databaseURL: "https://debate-room-2bab3-default-rtdb.firebaseio.com",
+  projectId: "debate-room-2bab3",
+  storageBucket: "debate-room-2bab3.firebasestorage.app",
+  messagingSenderId: "779985066668",
+  appId: "1:779985066668:web:c13cac9f56b80d00a2dd09"
+};
+
+const TEACHER_PASSWORD = "teacher2024";  // ← Change this
+const MAX_CHARS = 500;
+// ──────────────────────────────────────────────────────────────────
+
+// State
+let db, postsRef, topicRef, connRef;
+let currentUser = null;
+let isTeacher = false;
+let currentTopic = "";
+let likedPosts = JSON.parse(localStorage.getItem('ds_liked') || '[]');
+let dislikedPosts = JSON.parse(localStorage.getItem('ds_disliked') || '[]');
+
+// Track known student names for @mention autocomplete
+let knownAuthors = new Set();
+
+// Palette for avatars
+const COLORS = ["#7c3aed","#06b6d4","#f43f5e","#10b981","#f59e0b","#8b5cf6","#ec4899","#3b82f6","#14b8a6","#f97316"];
+
+function getColor(name) {
+  let hash = 0;
+  for (let c of name) hash = (hash * 31 + c.charCodeAt(0)) & 0xffffffff;
+  return COLORS[Math.abs(hash) % COLORS.length];
+}
+
+function initials(name) {
+  return name.trim().split(/\s+/).slice(0,2).map(w => w[0]).join('').toUpperCase();
+}
+
+function timeAgo(ts) {
+  const diff = Math.floor((Date.now() - ts) / 1000);
+  if (diff < 60) return 'just now';
+  if (diff < 3600) return Math.floor(diff/60) + 'm ago';
+  if (diff < 86400) return Math.floor(diff/3600) + 'h ago';
+  return new Date(ts).toLocaleDateString();
+}
+
+function escHtml(s) {
+  const d = document.createElement('div');
+  d.textContent = s;
+  return d.innerHTML;
+}
+
+// ── Init ──────────────────────────────────────────────────────────
+window.addEventListener('load', () => {
+  const cfg = firebaseConfig;
+  if (!cfg.apiKey || cfg.apiKey.startsWith("PASTE") || cfg.apiKey === "YOUR_API_KEY") {
+    showScreen('screen-setup');
+    return;
+  }
+  try {
+    firebase.initializeApp(cfg);
+    db = firebase.database();
+    postsRef = db.ref('posts');
+    topicRef = db.ref('topic');
+    connRef = db.ref('.info/connected');
+
+    // Restore session
+    const saved = sessionStorage.getItem('ds_session');
+    if (saved) {
+      try {
+        const s = JSON.parse(saved);
+        if (s.user && s.role) {
+          currentUser = s.user;
+          isTeacher = s.role === 'teacher';
+          launchApp();
+          return;
+        }
+      } catch(e) {}
+    }
+    showScreen('screen-role');
+  } catch(e) {
+    console.error(e);
+    showScreen('screen-setup');
+  }
+});
+
+function showScreen(id) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  const el = document.getElementById(id);
+  el.classList.add('active');
+  if (id === 'screen-app') el.style.display = 'flex';
+  else el.style.display = '';
+}
+
+// ── Auth ──────────────────────────────────────────────────────────
+function joinAsStudent() {
+  const name = document.getElementById('student-name-input').value.trim();
+  const err = document.getElementById('student-error');
+  if (!name) { err.style.display = 'block'; return; }
+  err.style.display = 'none';
+  currentUser = name;
+  isTeacher = false;
+  sessionStorage.setItem('ds_session', JSON.stringify({user: name, role: 'student'}));
+  launchApp();
+}
+
+function loginTeacher() {
+  const pw = document.getElementById('teacher-pw-input').value;
+  const err = document.getElementById('teacher-error');
+  if (pw !== TEACHER_PASSWORD) { err.style.display = 'block'; return; }
+  err.style.display = 'none';
+  currentUser = "Teacher";
+  isTeacher = true;
+  sessionStorage.setItem('ds_session', JSON.stringify({user: 'Teacher', role: 'teacher'}));
+  launchApp();
+}
+
+function leaveSession() {
+  if (!confirm('Leave this session?')) return;
+  sessionStorage.removeItem('ds_session');
+  document.getElementById('screen-app').style.display = 'none';
+  document.getElementById('student-name-input').value = '';
+  document.getElementById('teacher-pw-input').value = '';
+  document.getElementById('mobile-admin-fab').style.display = 'none';
+  currentUser = null; isTeacher = false;
+  // Detach listeners and stop polling
+  if (topicRef) topicRef.off();
+  if (postsRef) postsRef.off();
+  if (connRef) connRef.off();
+  if (pollInterval) { clearInterval(pollInterval); pollInterval = null; }
+  showScreen('screen-role');
+}
+
+// ── Mobile Admin Sheet ───────────────────────────────────────────
+function toggleMobileAdmin() {
+  const sheet = document.getElementById('mobile-admin-sheet');
+  sheet.classList.toggle('open');
+  // Sync topic input
+  if (sheet.classList.contains('open')) {
+    document.getElementById('topic-input-mobile').value = currentTopic || '';
+  }
+}
+
+// ── Launch App ───────────────────────────────────────────────────
+function applyTopic(val) {
+  currentTopic = val || '';
+  const sidebarEl = document.getElementById('sidebar-topic');
+  const bannerEl = document.getElementById('banner-topic');
+
+  if (currentTopic) {
+    sidebarEl.textContent = currentTopic;
+    sidebarEl.classList.remove('empty');
+    bannerEl.textContent = currentTopic;
+    bannerEl.classList.remove('empty');
+    const topicInput = document.getElementById('topic-input');
+    const topicInputM = document.getElementById('topic-input-mobile');
+    if (topicInput) topicInput.value = currentTopic;
+    if (topicInputM) topicInputM.value = currentTopic;
+  } else {
+    const emptyText = 'No topic set yet. Waiting for teacher…';
+    sidebarEl.textContent = emptyText;
+    sidebarEl.classList.add('empty');
+    bannerEl.textContent = emptyText;
+    bannerEl.classList.add('empty');
+  }
+  if (!isTeacher) {
+    document.getElementById('composer-header').textContent =
+      currentTopic ? `Responding to: "${currentTopic.slice(0,80)}${currentTopic.length>80?'…':''}"` : 'Share your response to the topic';
+  }
+}
+
+function applyPosts(raw) {
+  const posts = Object.entries(raw || {}).map(([id, v]) => ({id, ...v}))
+    .sort((a,b) => b.timestamp - a.timestamp);
+  // Collect all author names for @mention autocomplete
+  posts.forEach(p => {
+    if (p.author) knownAuthors.add(p.author);
+    if (p.replies) Object.values(p.replies).forEach(r => { if (r.author) knownAuthors.add(r.author); });
+  });
+  renderPosts(posts);
+}
+
+function launchApp() {
+  // ── Build topic banner structure based on role ──
+  const banner = document.getElementById('topic-banner');
+  if (isTeacher) {
+    banner.className = 'topic-banner teacher-view';
+    banner.innerHTML = `
+      <div class="topic-banner-icon">💬</div>
+      <div class="topic-banner-content">
+        <div class="topic-banner-label">Debate Topic</div>
+        <div class="topic-banner-text empty" id="banner-topic">No topic set yet. Waiting for teacher…</div>
+      </div>
+      <div class="topic-banner-stats">
+        <span><strong id="stat-posts-inline">0</strong> posts</span>
+        <span><strong id="stat-likes-inline">0</strong> ♥</span>
+      </div>
+    `;
+  } else {
+    banner.className = 'topic-banner student-view';
+    banner.innerHTML = `
+      <div class="topic-banner-label">Today's Debate Topic</div>
+      <div class="topic-banner-text empty" id="banner-topic">No topic set yet. Waiting for teacher…</div>
+      <div class="topic-banner-stats">
+        <div class="stat-pill"><strong id="stat-posts-inline">0</strong> responses</div>
+        <div class="stat-pill"><strong id="stat-likes-inline">0</strong> ♥ likes</div>
+      </div>
+    `;
+  }
+
+  document.getElementById('header-username').textContent = currentUser;
+
+  // Teacher panel visibility
+  document.getElementById('teacher-panel').style.display = isTeacher ? 'flex' : 'none';
+  document.getElementById('composer').style.display = isTeacher ? 'none' : 'block';
+
+  // Mobile admin FAB for teacher
+  const fab = document.getElementById('mobile-admin-fab');
+  if (isTeacher && window.innerWidth <= 820) {
+    fab.style.display = 'block';
+  } else {
+    fab.style.display = 'none';
+  }
+
+  // ── DETACH any previous listeners first to prevent stacking ──
+  topicRef.off();
+  postsRef.off();
+  connRef.off();
+
+  // Connection monitoring
+  connRef.on('value', snap => {
+    const banner = document.getElementById('offline-banner');
+    if (snap.val() === true) {
+      banner.classList.remove('show');
+      updateLiveIndicator(true);
+    } else {
+      banner.classList.add('show');
+      updateLiveIndicator(false);
+    }
+  });
+
+  // ── Real-time listeners (may not work on file:// protocol) ──
+  topicRef.on('value', snap => {
+    applyTopic(snap.val());
+  }, err => {
+    console.warn('Topic listener error:', err);
+  });
+
+  postsRef.on('value', snap => {
+    applyPosts(snap.val() || {});
+  }, err => {
+    console.warn('Posts listener error:', err);
+  });
+
+  // ── REST-based polling as reliable fallback ──
+  if (pollInterval) clearInterval(pollInterval);
+  pollInterval = setInterval(fetchViaREST, 4000);
+  // Fetch immediately
+  fetchViaREST();
+
+  showScreen('screen-app');
+}
+
+// ── REST Fetch (bypasses SDK cache — always fresh from server) ──
+const REST_BASE = firebaseConfig.databaseURL;
+let pollInterval = null;
+
+function fetchViaREST() {
+  if (!REST_BASE) return;
+  fetch(`${REST_BASE}/topic.json`).then(r => r.json()).then(val => applyTopic(val)).catch(() => {});
+  fetch(`${REST_BASE}/posts.json`).then(r => r.json()).then(val => applyPosts(val || {})).catch(() => {});
+}
+
+function manualSync() {
+  const btn = document.getElementById('sync-btn');
+  btn.classList.add('spinning');
+
+  Promise.all([
+    fetch(`${REST_BASE}/topic.json`).then(r => r.json()).then(val => applyTopic(val)),
+    fetch(`${REST_BASE}/posts.json`).then(r => r.json()).then(val => applyPosts(val || {}))
+  ]).then(() => {
+    showToast('✓ Synced!');
+  }).catch(() => {
+    showToast('⚠ Sync failed. Check connection.', true);
+  }).finally(() => {
+    setTimeout(() => btn.classList.remove('spinning'), 400);
+  });
+}
+
+function updateLiveIndicator(isLive) {
+  const dot = document.getElementById('live-indicator');
+  if (!dot) return;
+  if (isLive) {
+    dot.textContent = 'Live';
+    dot.style.color = 'var(--green)';
+  } else {
+    dot.textContent = 'Reconnecting';
+    dot.style.color = 'var(--rose)';
+  }
+}
+
+// ── Render Posts ──────────────────────────────────────────────────
+function renderPosts(posts) {
+  const list = document.getElementById('posts-list');
+  const empty = document.getElementById('empty-feed');
+
+  // Stats — sidebar + inline banner
+  const postCount = posts.length;
+  const totalLikes = posts.reduce((s,p) => {
+    let likes = p.likeCount || 0;
+    if (p.replies) Object.values(p.replies).forEach(r => likes += (r.likeCount || 0));
+    return s + likes;
+  }, 0);
+  document.getElementById('stat-posts').textContent = postCount;
+  document.getElementById('stat-likes').textContent = totalLikes;
+  document.getElementById('stat-posts-inline').textContent = postCount;
+  document.getElementById('stat-likes-inline').textContent = totalLikes;
+
+  if (posts.length === 0) {
+    list.innerHTML = '';
+    list.appendChild(empty);
+    return;
+  }
+  if (empty.parentNode === list) list.removeChild(empty);
+
+  const existing = {};
+  list.querySelectorAll('.post-card').forEach(el => { existing[el.dataset.id] = el; });
+  const newIds = new Set(posts.map(p => p.id));
+
+  // Remove deleted
+  Object.keys(existing).forEach(id => {
+    if (!newIds.has(id)) list.removeChild(existing[id]);
+  });
+
+  posts.forEach((post, i) => {
+    if (existing[post.id]) {
+      const el = existing[post.id];
+      // Update body text (in case of edit)
+      const bodyEl = el.querySelector('.post-body');
+      if (bodyEl && !el.querySelector('.edit-textarea')) {
+        bodyEl.innerHTML = renderMentions(escHtml(post.text)) + (post.edited ? '<span class="edited-tag">(edited)</span>' : '');
+      }
+      // Update like button
+      const likeBtn = el.querySelector('.like-btn');
+      if (likeBtn) {
+        const liked = likedPosts.includes(post.id);
+        likeBtn.className = 'like-btn' + (liked ? ' liked' : '');
+        likeBtn.querySelector('.heart').textContent = liked ? '❤️' : '🤍';
+        likeBtn.querySelector('.like-count').textContent = post.likeCount || 0;
+      }
+      // Update dislike button
+      const disBtn = el.querySelector('.dislike-btn');
+      if (disBtn) {
+        const disliked = dislikedPosts.includes(post.id);
+        disBtn.className = 'dislike-btn' + (disliked ? ' disliked' : '');
+        disBtn.querySelector('.thumb').textContent = disliked ? '👎' : '👎🏻';
+        disBtn.querySelector('.dislike-count').textContent = post.dislikeCount || 0;
+      }
+      // Update time
+      const timeEl = el.querySelector('.post-time');
+      if (timeEl) timeEl.textContent = timeAgo(post.timestamp);
+      // Update replies
+      const repliesSection = el.querySelector(`#replies-section-${post.id}`);
+      if (repliesSection && !repliesSection.querySelector('.edit-textarea')) {
+        const replies = post.replies
+          ? Object.entries(post.replies).map(([id,v]) => ({id,...v})).sort((a,b) => a.timestamp - b.timestamp)
+          : [];
+        repliesSection.innerHTML = replies.map(r => buildReplyHTML(post.id, r)).join('');
+        // Update reply count badge
+        const replyBtn = el.querySelector('.reply-btn');
+        if (replyBtn) {
+          const badge = replyBtn.querySelector('.reply-count-badge');
+          if (replies.length > 0) {
+            if (badge) badge.textContent = `(${replies.length})`;
+            else replyBtn.innerHTML = `💬 Reply <span class="reply-count-badge">(${replies.length})</span>`;
+          } else if (badge) badge.remove();
+        }
+      }
+      list.insertBefore(el, list.children[i] || null);
+    } else {
+      const card = createPostCard(post);
+      list.insertBefore(card, list.children[i] || null);
+    }
+  });
+}
+
+function createPostCard(post) {
+  const liked = likedPosts.includes(post.id);
+  const disliked = dislikedPosts.includes(post.id);
+  const color = getColor(post.author);
+  const replies = post.replies
+    ? Object.entries(post.replies).map(([id,v]) => ({id,...v})).sort((a,b) => a.timestamp - b.timestamp)
+    : [];
+  const replyCount = replies.length;
+  const isOwnPost = post.author === currentUser && !isTeacher;
+
+  const card = document.createElement('div');
+  card.className = 'post-card';
+  card.dataset.id = post.id;
+  card.innerHTML = `
+    <div class="post-header">
+      <div class="post-author">
+        <div class="avatar" style="background:${color}20; color:${color}; border:1px solid ${color}40">
+          ${initials(post.author)}
+        </div>
+        <div class="post-meta">
+          <div class="post-name">${escHtml(post.author)}</div>
+          <div class="post-time">${timeAgo(post.timestamp)}</div>
+        </div>
+      </div>
+    </div>
+    <div class="post-body">${renderMentions(escHtml(post.text))}${post.edited ? '<span class="edited-tag">(edited)</span>' : ''}</div>
+    <div class="post-actions">
+      <button class="like-btn ${liked ? 'liked' : ''}" onclick="toggleLike('${post.id}', this)">
+        <span class="heart">${liked ? '❤️' : '🤍'}</span>
+        <span class="like-count">${post.likeCount || 0}</span>
+      </button>
+      <button class="dislike-btn ${disliked ? 'disliked' : ''}" onclick="toggleDislike('${post.id}', this)">
+        <span class="thumb">${disliked ? '👎' : '👎🏻'}</span>
+        <span class="dislike-count">${post.dislikeCount || 0}</span>
+      </button>
+      ${!isTeacher
+        ? `<button class="reply-btn" onclick="toggleReplyComposer('${post.id}', '${escHtml(post.author)}', this)">💬 Reply${replyCount > 0 ? ` <span class="reply-count-badge">(${replyCount})</span>` : ''}</button>`
+        : (replyCount > 0 ? `<span class="reply-count-badge" style="color:var(--muted);font-size:0.8rem;">💬 ${replyCount} ${replyCount===1?'reply':'replies'}</span>` : '')}
+      ${isOwnPost ? `<button class="edit-btn" onclick="enterEditMode('${post.id}', this)">✏ Edit</button>` : ''}
+      ${isOwnPost ? `<button class="delete-btn" onclick="deletePost('${post.id}')">🗑 Delete</button>` : ''}
+      ${isTeacher ? `<button class="delete-btn" onclick="deletePost('${post.id}')">🗑 Remove</button>` : ''}
+    </div>
+    <div class="reply-composer" id="reply-composer-${post.id}">
+      <div class="reply-to-label">Replying to <strong>${escHtml(post.author)}</strong></div>
+      <div style="position:relative;">
+        <textarea id="reply-input-${post.id}" placeholder="Write your reply… (type @ to mention)" maxlength="300" style="margin-top:8px;"
+                  oninput="handleMentionInput(this, '${post.id}')"></textarea>
+        <div class="mention-dropdown" id="mention-dropdown-${post.id}" style="display:none;"></div>
+      </div>
+      <div class="reply-composer-footer">
+        <span style="font-size:0.72rem;color:var(--muted);" id="reply-charcount-${post.id}">0 / 300</span>
+        <div class="reply-composer-btns">
+          <button class="btn-cancel-reply" onclick="toggleReplyComposer('${post.id}', '', null)">Cancel</button>
+          <button class="btn-send-reply" onclick="submitReply('${post.id}')">Reply →</button>
+        </div>
+      </div>
+    </div>
+    <div class="replies-section" id="replies-section-${post.id}">
+      ${replies.map(r => buildReplyHTML(post.id, r)).join('')}
+    </div>
+  `;
+
+  // Reply textarea char counter
+  const rInput = card.querySelector(`#reply-input-${post.id}`);
+  if (rInput) {
+    rInput.addEventListener('input', () => {
+      const cc = card.querySelector(`#reply-charcount-${post.id}`);
+      if (cc) cc.textContent = `${rInput.value.length} / 300`;
+    });
+  }
+
+  return card;
+}
+
+function buildReplyHTML(postId, reply) {
+  const color = getColor(reply.author);
+  const likedKey = `reply_${postId}_${reply.id}`;
+  const dislikedKey = `dreply_${postId}_${reply.id}`;
+  const liked = likedPosts.includes(likedKey);
+  const disliked = dislikedPosts.includes(dislikedKey);
+  const isOwn = reply.author === currentUser && !isTeacher;
+  return `
+    <div class="reply-card" data-reply-id="${reply.id}">
+      <div class="reply-avatar" style="background:${color}20; color:${color}; border:1px solid ${color}40">
+        ${initials(reply.author)}
+      </div>
+      <div class="reply-content">
+        <div class="reply-header">
+          <span class="reply-name">${escHtml(reply.author)}</span>
+          <span class="reply-time">${timeAgo(reply.timestamp)}</span>
+        </div>
+        <div class="reply-body">${renderMentions(escHtml(reply.text))}${reply.edited ? '<span class="reply-edited">(edited)</span>' : ''}</div>
+        <div class="reply-actions">
+          <button class="reply-like-btn ${liked ? 'liked' : ''}" onclick="toggleReplyLike('${postId}','${reply.id}',this)">
+            ${liked ? '❤️' : '🤍'} <span class="reply-like-count">${reply.likeCount || 0}</span>
+          </button>
+          <button class="reply-dislike-btn ${disliked ? 'disliked' : ''}" onclick="toggleReplyDislike('${postId}','${reply.id}',this)">
+            ${disliked ? '👎' : '👎🏻'} <span class="reply-dislike-count">${reply.dislikeCount || 0}</span>
+          </button>
+          ${isOwn ? `<button class="reply-edit-btn" onclick="enterReplyEditMode('${postId}','${reply.id}',this)">✏ Edit</button>` : ''}
+          ${isOwn ? `<button class="delete-btn" style="padding:3px 8px;font-size:0.75rem;" onclick="deleteReply('${postId}','${reply.id}')">🗑</button>` : ''}
+          ${isTeacher && !isOwn ? `<button class="delete-btn" style="padding:3px 8px;font-size:0.75rem;" onclick="deleteReply('${postId}','${reply.id}')">🗑</button>` : ''}
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+// ── Post ──────────────────────────────────────────────────────────
+function updateCharCount() {
+  const text = document.getElementById('post-input').value;
+  const el = document.getElementById('char-count');
+  el.textContent = `${text.length} / ${MAX_CHARS}`;
+  el.className = 'char-count' + (text.length > MAX_CHARS * 0.9 ? ' warn' : '');
+  document.getElementById('post-btn').disabled = text.trim().length === 0;
+}
+
+function submitPost() {
+  const text = document.getElementById('post-input').value.trim();
+  if (!text) return;
+  const btn = document.getElementById('post-btn');
+  btn.disabled = true;
+  btn.textContent = 'Posting…';
+  postsRef.push({
+    author: currentUser,
+    text: text,
+    timestamp: Date.now(),
+    likeCount: 0
+  }).then(() => {
+    document.getElementById('post-input').value = '';
+    updateCharCount();
+    btn.textContent = 'Post →';
+    showToast('✓ Response posted!');
+    // Scroll feed to top to see new post
+    document.getElementById('feed-area').scrollTo({top: 0, behavior: 'smooth'});
+    fetchViaREST();
+  }).catch(() => {
+    btn.disabled = false;
+    btn.textContent = 'Post →';
+    showToast('⚠ Error posting. Check your connection.', true);
+  });
+}
+
+// ── Replies ───────────────────────────────────────────────────────
+function toggleReplyComposer(postId, authorName, btn) {
+  const composer = document.getElementById(`reply-composer-${postId}`);
+  if (!composer) return;
+  const isOpen = composer.classList.contains('open');
+
+  // Close all open composers
+  document.querySelectorAll('.reply-composer.open').forEach(c => c.classList.remove('open'));
+  document.querySelectorAll('.reply-btn.active').forEach(b => b.classList.remove('active'));
+
+  if (!isOpen) {
+    composer.classList.add('open');
+    if (btn) btn.classList.add('active');
+    const input = document.getElementById(`reply-input-${postId}`);
+    if (input) { input.value = ''; input.focus(); }
+  }
+}
+
+function submitReply(postId) {
+  const input = document.getElementById(`reply-input-${postId}`);
+  const text = input ? input.value.trim() : '';
+  if (!text) return;
+
+  const sendBtn = input.closest('.reply-composer').querySelector('.btn-send-reply');
+  sendBtn.disabled = true;
+  sendBtn.textContent = 'Sending…';
+
+  db.ref(`posts/${postId}/replies`).push({
+    author: currentUser,
+    text: text,
+    timestamp: Date.now(),
+    likeCount: 0,
+    edited: false
+  }).then(() => {
+    input.value = '';
+    const cc = document.getElementById(`reply-charcount-${postId}`);
+    if (cc) cc.textContent = '0 / 300';
+    sendBtn.disabled = false;
+    sendBtn.textContent = 'Reply →';
+    const composer = document.getElementById(`reply-composer-${postId}`);
+    if (composer) composer.classList.remove('open');
+    const card = document.querySelector(`[data-id="${postId}"]`);
+    if (card) {
+      const replyBtn = card.querySelector('.reply-btn');
+      if (replyBtn) replyBtn.classList.remove('active');
+    }
+    showToast('✓ Reply posted!');
+    fetchViaREST();
+  }).catch(() => {
+    sendBtn.disabled = false;
+    sendBtn.textContent = 'Reply →';
+    showToast('⚠ Error posting reply.', true);
+  });
+}
+
+function toggleReplyLike(postId, replyId, btn) {
+  const key = `reply_${postId}_${replyId}`;
+  const dislikeKey = `dreply_${postId}_${replyId}`;
+  const isLiked = likedPosts.includes(key);
+  const ref = db.ref(`posts/${postId}/replies/${replyId}`);
+  if (isLiked) {
+    likedPosts = likedPosts.filter(k => k !== key);
+    ref.transaction(r => { if (r) r.likeCount = Math.max(0, (r.likeCount||0) - 1); return r; });
+  } else {
+    likedPosts.push(key);
+    // Remove dislike if present
+    if (dislikedPosts.includes(dislikeKey)) {
+      dislikedPosts = dislikedPosts.filter(k => k !== dislikeKey);
+      localStorage.setItem('ds_disliked', JSON.stringify(dislikedPosts));
+      ref.transaction(r => { if (r) { r.likeCount = (r.likeCount||0) + 1; r.dislikeCount = Math.max(0, (r.dislikeCount||0) - 1); } return r; });
+    } else {
+      ref.transaction(r => { if (r) r.likeCount = (r.likeCount||0) + 1; return r; });
+    }
+  }
+  localStorage.setItem('ds_liked', JSON.stringify(likedPosts));
+  fetchViaREST();
+}
+
+function enterReplyEditMode(postId, replyId, editBtn) {
+  const replyCard = editBtn.closest('.reply-card');
+  const bodyEl = replyCard.querySelector('.reply-body');
+  const actionsEl = replyCard.querySelector('.reply-actions');
+  const currentText = bodyEl.childNodes[0].textContent;
+
+  bodyEl.style.display = 'none';
+  actionsEl.style.display = 'none';
+
+  const textarea = document.createElement('textarea');
+  textarea.className = 'edit-textarea';
+  textarea.style.minHeight = '54px';
+  textarea.style.fontSize = '0.85rem';
+  textarea.style.marginTop = '6px';
+  textarea.value = currentText;
+  textarea.maxLength = 300;
+
+  const editActions = document.createElement('div');
+  editActions.className = 'edit-actions';
+  editActions.style.marginTop = '8px';
+  editActions.innerHTML = `
+    <button class="btn-save-edit" onclick="saveReplyEdit('${postId}','${replyId}',this)">Save</button>
+    <button class="btn-cancel-edit" onclick="cancelReplyEdit(this)">Cancel</button>
+  `;
+
+  replyCard.querySelector('.reply-content').appendChild(textarea);
+  replyCard.querySelector('.reply-content').appendChild(editActions);
+  textarea.focus();
+  textarea.setSelectionRange(textarea.value.length, textarea.value.length);
+}
+
+function saveReplyEdit(postId, replyId, saveBtn) {
+  const content = saveBtn.closest('.reply-content');
+  const textarea = content.querySelector('.edit-textarea');
+  const newText = textarea.value.trim();
+  if (!newText) { showToast('Reply cannot be empty.'); return; }
+
+  saveBtn.textContent = 'Saving…';
+  saveBtn.disabled = true;
+
+  db.ref(`posts/${postId}/replies/${replyId}`).update({ text: newText, edited: true })
+    .then(() => showToast('✓ Reply updated!'))
+    .catch(() => {
+      saveBtn.textContent = 'Save';
+      saveBtn.disabled = false;
+      showToast('⚠ Error saving reply.', true);
+    });
+}
+
+function cancelReplyEdit(cancelBtn) {
+  const content = cancelBtn.closest('.reply-content');
+  content.querySelector('.reply-body').style.display = '';
+  content.querySelector('.reply-actions').style.display = '';
+  content.querySelector('.edit-textarea').remove();
+  content.querySelector('.edit-actions').remove();
+}
+
+function enterEditMode(postId, editBtn) {
+  const card = editBtn.closest('.post-card');
+  const bodyEl = card.querySelector('.post-body');
+  const actionsEl = card.querySelector('.post-actions');
+  const currentText = bodyEl.childNodes[0].textContent;
+
+  bodyEl.style.display = 'none';
+  actionsEl.style.display = 'none';
+
+  const textarea = document.createElement('textarea');
+  textarea.className = 'edit-textarea';
+  textarea.value = currentText;
+  textarea.maxLength = MAX_CHARS;
+
+  const editActions = document.createElement('div');
+  editActions.className = 'edit-actions';
+  editActions.innerHTML = `
+    <button class="btn-save-edit" onclick="saveEdit('${postId}', this)">Save</button>
+    <button class="btn-cancel-edit" onclick="cancelEdit('${postId}', this)">Cancel</button>
+  `;
+
+  card.insertBefore(textarea, actionsEl);
+  card.insertBefore(editActions, actionsEl);
+  textarea.focus();
+  textarea.setSelectionRange(textarea.value.length, textarea.value.length);
+}
+
+function saveEdit(postId, saveBtn) {
+  const card = saveBtn.closest('.post-card');
+  const textarea = card.querySelector('.edit-textarea');
+  const newText = textarea.value.trim();
+  if (!newText) { showToast('Response cannot be empty.'); return; }
+
+  saveBtn.textContent = 'Saving…';
+  saveBtn.disabled = true;
+
+  db.ref(`posts/${postId}`).update({ text: newText, edited: true })
+    .then(() => showToast('✓ Response updated!'))
+    .catch(() => {
+      saveBtn.textContent = 'Save';
+      saveBtn.disabled = false;
+      showToast('⚠ Error saving.', true);
+    });
+}
+
+function cancelEdit(postId, cancelBtn) {
+  const card = cancelBtn.closest('.post-card');
+  card.querySelector('.post-body').style.display = '';
+  card.querySelector('.post-actions').style.display = '';
+  card.querySelector('.edit-textarea').remove();
+  card.querySelector('.edit-actions').remove();
+}
+
+function toggleLike(postId, btn) {
+  const isLiked = likedPosts.includes(postId);
+  const ref = db.ref(`posts/${postId}`);
+  if (isLiked) {
+    likedPosts = likedPosts.filter(id => id !== postId);
+    ref.transaction(post => {
+      if (post) post.likeCount = Math.max(0, (post.likeCount || 0) - 1);
+      return post;
+    });
+  } else {
+    likedPosts.push(postId);
+    // Remove dislike if present (can't like AND dislike)
+    if (dislikedPosts.includes(postId)) {
+      dislikedPosts = dislikedPosts.filter(id => id !== postId);
+      localStorage.setItem('ds_disliked', JSON.stringify(dislikedPosts));
+      ref.transaction(post => {
+        if (post) { post.likeCount = (post.likeCount || 0) + 1; post.dislikeCount = Math.max(0, (post.dislikeCount || 0) - 1); }
+        return post;
+      });
+    } else {
+      ref.transaction(post => {
+        if (post) post.likeCount = (post.likeCount || 0) + 1;
+        return post;
+      });
+    }
+  }
+  localStorage.setItem('ds_liked', JSON.stringify(likedPosts));
+  fetchViaREST();
+}
+
+function toggleDislike(postId, btn) {
+  const isDisliked = dislikedPosts.includes(postId);
+  const ref = db.ref(`posts/${postId}`);
+  if (isDisliked) {
+    dislikedPosts = dislikedPosts.filter(id => id !== postId);
+    ref.transaction(post => {
+      if (post) post.dislikeCount = Math.max(0, (post.dislikeCount || 0) - 1);
+      return post;
+    });
+  } else {
+    dislikedPosts.push(postId);
+    // Remove like if present
+    if (likedPosts.includes(postId)) {
+      likedPosts = likedPosts.filter(id => id !== postId);
+      localStorage.setItem('ds_liked', JSON.stringify(likedPosts));
+      ref.transaction(post => {
+        if (post) { post.dislikeCount = (post.dislikeCount || 0) + 1; post.likeCount = Math.max(0, (post.likeCount || 0) - 1); }
+        return post;
+      });
+    } else {
+      ref.transaction(post => {
+        if (post) post.dislikeCount = (post.dislikeCount || 0) + 1;
+        return post;
+      });
+    }
+  }
+  localStorage.setItem('ds_disliked', JSON.stringify(dislikedPosts));
+  fetchViaREST();
+}
+
+function toggleReplyDislike(postId, replyId, btn) {
+  const key = `dreply_${postId}_${replyId}`;
+  const likeKey = `reply_${postId}_${replyId}`;
+  const isDisliked = dislikedPosts.includes(key);
+  const ref = db.ref(`posts/${postId}/replies/${replyId}`);
+  if (isDisliked) {
+    dislikedPosts = dislikedPosts.filter(k => k !== key);
+    ref.transaction(r => { if (r) r.dislikeCount = Math.max(0, (r.dislikeCount||0) - 1); return r; });
+  } else {
+    dislikedPosts.push(key);
+    // Remove like if present
+    if (likedPosts.includes(likeKey)) {
+      likedPosts = likedPosts.filter(k => k !== likeKey);
+      localStorage.setItem('ds_liked', JSON.stringify(likedPosts));
+      ref.transaction(r => { if (r) { r.dislikeCount = (r.dislikeCount||0) + 1; r.likeCount = Math.max(0, (r.likeCount||0) - 1); } return r; });
+    } else {
+      ref.transaction(r => { if (r) r.dislikeCount = (r.dislikeCount||0) + 1; return r; });
+    }
+  }
+  localStorage.setItem('ds_disliked', JSON.stringify(dislikedPosts));
+  fetchViaREST();
+}
+
+// ── @Mentions ────────────────────────────────────────────────────
+function renderMentions(html) {
+  // Converts @Name into highlighted spans
+  return html.replace(/@([\w\s.]+?)(?=\s|$|[.,!?;:])/g, '<span class="mention">@$1</span>');
+}
+
+function handleMentionInput(textarea, postId) {
+  const dropdown = document.getElementById(`mention-dropdown-${postId}`);
+  if (!dropdown) return;
+
+  const val = textarea.value;
+  const cursor = textarea.selectionStart;
+  const beforeCursor = val.substring(0, cursor);
+  const atMatch = beforeCursor.match(/@([\w\s.]*)$/);
+
+  if (atMatch) {
+    const query = atMatch[1].toLowerCase();
+    const matches = [...knownAuthors].filter(n =>
+      n.toLowerCase().includes(query) && n !== currentUser
+    ).slice(0, 5);
+
+    if (matches.length > 0) {
+      dropdown.innerHTML = matches.map(name =>
+        `<div class="mention-dropdown-item" onmousedown="insertMention('${postId}', '${escHtml(name).replace(/'/g, "\\'")}', ${atMatch.index})">${escHtml(name)}</div>`
+      ).join('');
+      dropdown.style.display = 'block';
+      return;
+    }
+  }
+  dropdown.style.display = 'none';
+}
+
+function insertMention(postId, name, atIndex) {
+  const textarea = postId === 'main'
+    ? document.getElementById('post-input')
+    : document.getElementById(`reply-input-${postId}`);
+  const dropdown = document.getElementById(`mention-dropdown-${postId}`);
+  if (!textarea) return;
+
+  const before = textarea.value.substring(0, atIndex);
+  const after = textarea.value.substring(textarea.selectionStart);
+  textarea.value = before + '@' + name + ' ' + after;
+  textarea.focus();
+  const newPos = atIndex + name.length + 2;
+  textarea.setSelectionRange(newPos, newPos);
+  if (dropdown) dropdown.style.display = 'none';
+
+  // Update char counter
+  if (postId === 'main') {
+    updateCharCount();
+  } else {
+    const cc = document.getElementById(`reply-charcount-${postId}`);
+    if (cc) cc.textContent = `${textarea.value.length} / 300`;
+  }
+}
+
+// ── Teacher Controls ─────────────────────────────────────────────
+function setTopic() {
+  // Get topic from whichever input is active (desktop or mobile)
+  const desktopInput = document.getElementById('topic-input');
+  const mobileInput = document.getElementById('topic-input-mobile');
+  const topic = (mobileInput && mobileInput.value.trim()) || (desktopInput && desktopInput.value.trim()) || '';
+
+  topicRef.set(topic).then(() => {
+    showToast('✓ Topic updated!');
+    // Close mobile sheet if open
+    const sheet = document.getElementById('mobile-admin-sheet');
+    if (sheet.classList.contains('open')) toggleMobileAdmin();
+  });
+}
+
+function deletePost(postId) {
+  const msg = isTeacher ? 'Remove this student response and all its replies?' : 'Delete your post and all its replies?';
+  if (!confirm(msg)) return;
+  db.ref(`posts/${postId}`).remove()
+    .then(() => showToast('✓ Post removed.'))
+    .catch(() => showToast('⚠ Error removing post.', true));
+}
+
+function deleteReply(postId, replyId) {
+  const msg = isTeacher ? 'Remove this reply?' : 'Delete your reply?';
+  if (!confirm(msg)) return;
+  db.ref(`posts/${postId}/replies/${replyId}`).remove()
+    .then(() => showToast('✓ Reply removed.'))
+    .catch(() => showToast('⚠ Error removing reply.', true));
+}
+
+function resetBoard() {
+  if (!confirm('Reset the board? This deletes ALL student responses permanently.')) return;
+  postsRef.remove().then(() => {
+    topicRef.set('');
+    document.getElementById('topic-input').value = '';
+    document.getElementById('topic-input-mobile').value = '';
+    showToast('✓ Board reset.');
+  });
+}
+
+function exportCSV() {
+  postsRef.once('value', snap => {
+    const raw = snap.val() || {};
+    const posts = Object.values(raw).sort((a,b) => a.timestamp - b.timestamp);
+    if (posts.length === 0) { showToast('No posts to export.'); return; }
+
+    const rows = [['Name','Response','Likes','Replies','Timestamp']];
+    posts.forEach(p => {
+      rows.push([
+        `"${(p.author||'').replace(/"/g,'""')}"`,
+        `"${(p.text||'').replace(/"/g,'""')}"`,
+        p.likeCount || 0,
+        p.replies ? Object.keys(p.replies).length : 0,
+        new Date(p.timestamp).toLocaleString()
+      ]);
+      // Include replies in export
+      if (p.replies) {
+        Object.values(p.replies).sort((a,b) => a.timestamp - b.timestamp).forEach(r => {
+          rows.push([
+            `"  ↳ ${(r.author||'').replace(/"/g,'""')}"`,
+            `"${(r.text||'').replace(/"/g,'""')}"`,
+            r.likeCount || 0,
+            '',
+            new Date(r.timestamp).toLocaleString()
+          ]);
+        });
+      }
+    });
+
+    const csv = rows.map(r => r.join(',')).join('\n');
+    const blob = new Blob(['\ufeff' + csv], {type:'text/csv;charset=utf-8'});
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `debate_${new Date().toISOString().slice(0,10)}.csv`;
+    a.click();
+    showToast('✓ Export started!');
+  });
+}
+
+// ── Toast ─────────────────────────────────────────────────────────
+let toastTimer;
+function showToast(msg, isError) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.className = 'show' + (isError ? ' error' : '');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.className = '', 2500);
+}
+
+// ── Responsive FAB visibility ────────────────────────────────────
+window.addEventListener('resize', () => {
+  const fab = document.getElementById('mobile-admin-fab');
+  if (isTeacher && currentUser) {
+    fab.style.display = window.innerWidth <= 820 ? 'block' : 'none';
+  }
+});
+</script>
+</body>
+</html>
